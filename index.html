@@ -68,6 +68,8 @@ h2{font-size:16px;line-height:1.3;font-weight:600}
 .gs.bad{color:var(--alert);font-weight:600}
 .gl>svg{width:16px;height:16px;color:var(--t3)}
 .gl>i{width:16px;flex-shrink:0}
+.ch>span.ok{color:var(--acc);font-weight:600}
+.ch>span.bad{color:var(--alert);font-weight:600}
 
 /* week and day switcher */
 .wkn{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -148,6 +150,13 @@ h2{font-size:16px;line-height:1.3;font-weight:600}
 .wet{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px;padding-right:46px}
 .wet label{display:flex;flex-direction:column;gap:2px}
 .wet span{font-size:11px;font-weight:600;color:var(--t2);text-align:center}
+/* one block per session in the day's log: name on the left, how-to on the right */
+.ses{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px}
+.ses .grp{padding:0}
+/* form videos in the how-to sheet */
+.vids{display:flex;flex-direction:column}
+.vids a{display:flex;align-items:center;min-height:44px;border-top:1px solid var(--line);color:var(--text);font-size:14.5px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--bd)}
+.vids a:first-child{border-top:0}
 
 /* tab bar */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:start;background:var(--bg);border-top:1px solid var(--line);padding:6px max(2px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 2px) max(2px,env(safe-area-inset-left))}
@@ -233,7 +242,12 @@ h2{font-size:16px;line-height:1.3;font-weight:600}
    bedtime is kiwi + turmeric tea; the workout plan can be edited (wp:<date>: the day's kind and its exercise lists).
    Goal tab (Nov 14): the home page. The 90-day goal in his words, "Sperm Maxxing: nothing else matters", as two jobs:
    stop the loss (no blood in stool) and build it up (sleep, nutrition, no mental stress, no oxidative stress).
-   Each line shows where it stands today and opens its tab. The app lands here on opening and after 5 minutes away. */
+   Each line shows where it stands today and opens its tab. The app lands here on opening and after 5 minutes away.
+   Nov 29, 2026: Goals is one flat list of five (diet inflammation, nutrition, no mental stress, no oxidative stress, relationship).
+   Stool became Inflammation (food ticks first: no vegetable oils, simple carbs, processed food, spicy food, dairy; same keys).
+   Ejaculation became Sperm Maxx: oxytocin and external per day in fert:<date> (oxy, ext); old Actual ticks (rel, sex) count as oxytocin.
+   Workout: a new week from v5From (first opened): Mon-Fri morning block at home (n_am), Lower Tue and Upper Thu after work,
+   VO2 max Sat, backup or stretch Sun (n_move). A day can now hold two sessions; days before v5From keep their old single session. */
 
 /* =================== STORE & DATES =================== */
 const K="bt26:";
@@ -272,7 +286,8 @@ const I={
  back:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
  bell:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>',
  chev:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
- goal:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12h.01"/></svg>'};
+ goal:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12h.01"/></svg>',
+ flame:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>'};
 
 /* =================== LOGS =================== */
 const dayD=date=>obj(S.get("day:"+date,{}));          /* earlier versions' day notes: only the sick-day flag is still read */
@@ -307,15 +322,20 @@ function fixSleepTime(field,v){
 }
 const sleepDur=date=>{const s=sleepData(date);return calcSleepDur(s.sleep,s.wake)};
 const fert=date=>obj(S.get("fert:"+date,{}));
-const relOn=date=>{const f=fert(date);return !!(f.rel||f.sex||f.nm===false)};
-const planOn=date=>!!fert(date).plan;
+/* Sperm Maxx: one oxytocin tick and one external tick per day. Ticks from the old Actual row (rel, sex) count as oxytocin,
+   the oldest versions' nm:false as external. The old Plan ticks (plan) stay stored but are no longer shown. */
+const oxyOn=date=>{const f=fert(date);return !!(f.oxy||f.rel||f.sex)};
+const extOn=date=>{const f=fert(date);return !!(f.ext||f.nm===false)};
+const weekOf=date=>Array.from({length:7},(_,i)=>addDays(mondayOf(date),i));
+/* the 1st of the month up to this day */
+function monthTo(date){const out=[];for(let x=date.slice(0,8)+"01";x<=date;x=addDays(x,1))out.push(x);return out}
 
 /* =================== VIEW STATE =================== */
 let tab="goal",sel=todayKey(),lastTk=todayKey(),refocus=null,timer=null,wkOff=0,woSel=null,woEdit=false,ejOff=0,dietDay=0,dietEdit=false;
 let bmF={time:null,type:4,blood:false};
 
 /* =================== RENDER =================== */
-const TABS=[["goal",I.goal,"Goal"],["sleep",I.moon,"Sleep"],["stool",I.drop,"Stool"],["diet",I.pill,"Diet"],["workout",I.bell,"Workout"],["ej",I.heart,"Ejaculation"]];
+const TABS=[["goal",I.goal,"Goals"],["sleep",I.moon,"Sleep"],["stool",I.flame,"Inflammation"],["diet",I.pill,"Diet"],["workout",I.bell,"Workout"],["ej",I.heart,"Sperm Maxx"]];
 function renderAll(){
  const app=$("#app"),ae=document.activeElement;
  let sig=refocus;refocus=null;
@@ -342,25 +362,23 @@ function renderGoal(){
  const head=day<1?`Starts ${md(CH_FROM)}`:day>CH_DAYS?"90 days done":`Day ${day} of ${CH_DAYS}`;
  const side=day<1?"":day>CH_DAYS?`Day ${day}`:`${left?left+" to go · ":""}ends ${md(CH_END)}`;
  const pct=Math.max(0,Math.min(100,day/CH_DAYS*100));
- /* where each line stands today: plain facts, no nagging */
- const bf=bloodFree(),stool=bf==null?["",""]:bf===0?["Blood today","bad"]:[plural(bf,"day")+" clean","ok"];
- const u=sleepDur(tk),sc=sleepData(tk).score,sleep=u?[`${u.hours} h ${pad(u.mins)} m${sc?" · "+sc:""}`,u.diff>=480?"ok":""]:[sc?"Score "+sc:"",""];
+ /* where each goal stands today: plain facts, no nagging */
+ const bf=bloodFree(),infl=bf==null?["",""]:bf===0?["Blood today","bad"]:[plural(bf,"day")+" clean","ok"];
  const plan=planFor(tk).filter(x=>x.n.trim()),done=plan.filter(x=>tick(tk,x.id)).length,food=plan.length?[`${done} of ${plan.length}`,done>=plan.length?"ok":""]:["",""];
- const mv=moveFor(tk),st=woStep(tk,"n_move"),wdone=mv.kind!=="rest"&&stepDone(tk,st),move=[(MKN[mv.kind]||mv.name)+(wdone?" · done":""),wdone?"ok":""];
- const wk=Array.from({length:7},(_,i)=>addDays(mondayOf(tk),i)),np=wk.filter(planOn).length,na=wk.filter(relOn).length;
- const ej=np?[`${na} of ${np} this week`,na>=np?"ok":""]:[na?na+" this week":"",""];
+ const ss=sessionsFor(tk).filter(s=>s.kind!=="rest"),sd=ss.filter(s=>stepDone(tk,woStep(tk,s.id))).length;
+ const move=!ss.length?["Rest day",""]:sd===ss.length?["Done","ok"]:[sd?`${sd} of ${ss.length} done`:ss.map(s=>MKS[s.kind]||MKN[s.kind]||s.kind).join(" + "),""];
+ const no=weekOf(tk).filter(oxyOn).length,ne=monthTo(tk).filter(extOn).length;
+ const rel=ne>2?[`External ${ne}, over 2`,"bad"]:[`${no} of 2 this week`,no>=2?"ok":""];
  const row=(k,name,sub,[txt,cls])=>`<${k?`button type="button" data-act="tab" data-k="${k}"`:"div"} class="gl"><span class="tt"><b>${name}</b><small>${sub}</small></span>${txt?`<span class="gs num ${cls}">${esc(txt)}</span>`:""}${k?I.chev:"<i></i>"}</${k?"button":"div"}>`;
  return `<header><h1>Sperm Maxxing</h1><p class="intro">Nothing else matters.</p></header>
   <section aria-label="90 days"><div class="ch"><h2 class="num">${esc(head)}</h2><span class="num">${esc(side)}</span></div>
    <div class="bar" role="img" aria-label="${Math.round(pct)}% of the 90 days"><i style="width:${pct.toFixed(1)}%"></i></div></section>
-  <section aria-label="Stop the loss"><p class="grp">1 · STOP THE LOSS</p>
-   ${row("stool","No blood in stool","Toilet discipline, clean diet, RestoraLAX and Metamucil",stool)}</section>
-  <section aria-label="Build it up"><p class="grp">2 · BUILD IT UP</p>
-   ${row("sleep","Max sleep","8 hours, every night",sleep)}
-   ${row("diet","Max nutrition","Every meal and supplement on the plan",food)}
+  <section aria-label="Goals">
+   ${row("stool","Reduce diet inflammation","Cut vegetable oils, simple carbs, processed food and anything that brings blood in stool",infl)}
+   ${row("diet","Nutrition","Every meal and supplement on the plan",food)}
    ${row("","No mental stress","Drop whatever isn't this goal",["",""])}
-   ${row("workout","No oxidative stress","Light exercise only, never all-out",move)}
-   ${row("ej","Ejaculation on plan","Regular turnover, less oxidative damage",ej)}</section>`;
+   ${row("workout","No oxidative stress","Moderate training only, never all-out",move)}
+   ${row("ej","Relationship","Oxytocin 2+ a week · External max 2 a month",rel)}</section>`;
 }
 
 /* ---------- 1 SLEEP ---------- */
@@ -379,10 +397,11 @@ function renderSleep(){
   <p class="links"><button type="button" class="lnk" data-act="export">Back up</button><button type="button" class="lnk" data-act="import">Restore</button></p>`;
 }
 
-/* ---------- 2 PREVENT BLOOD IN STOOL ---------- */
+/* ---------- 2 INFLAMMATION (was Prevent Blood in Stool) ---------- */
+/* food-induced inflammation first; the toilet and stool parts stay because blood in stool is part of the same goal */
 const DISC=[
+ ["Food",[["x_oil","No vegetable oils"],["x_carb","No simple carbs"],["x_junk","No processed food"],["x_spicy","No spicy food"],["x_dairy","No dairy"]]],
  ["Mechanics",[["m_times","1 or max 2 times"],["m_strain","No straining"],["m_finger","No finger"],["m_five","Max 5 minutes"]]],
- ["Diet",[["x_spicy","No spicy food"],["x_dairy","No dairy"],["x_junk","No processed food"]]],
  ["Proactive management",[["n_rlx","RestoraLAX"],["n_psy","Metamucil"]]]];
 const BRISTOL={1:"Separate hard lumps",2:"Sausage-shaped but lumpy",3:"A sausage with cracks",4:"Smooth, soft snake",5:"Soft blobs with clear edges",6:"Fluffy, mushy pieces",7:"Entirely liquid"};
 /* days since blood was last logged; 0 when it's today; null before the first stool log */
@@ -400,7 +419,7 @@ function renderStool(){
  const rows=list.map(x=>`<div class="er${x.blood?" bl":""}"><span class="num">${esc(x.time?fmtClock(x.time):"No time")}</span><b>Type ${Number(x.type)||4}</b><span class="s">${x.blood?"Blood":"No blood"}</span>
    <button type="button" class="xb" data-act="bmDel" data-id="${esc(x.id)}" aria-label="Delete this entry">×</button></div>`).join("");
  const time=bmF.time!=null?bmF.time:(sel===tk?nowHM():"");
- return `<header><h1>Prevent Blood in Stool</h1>${n==null?"":`<p class="intro${n===0?" bad":""}">${n===0?"Blood logged today.":plural(n,"day")+" without blood."}</p>`}</header>
+ return `<header><h1>Inflammation</h1><p class="intro">Cut food-induced inflammation.</p>${n==null?"":`<p class="intro${n===0?" bad":""}">${n===0?"Blood logged today.":plural(n,"day")+" without blood."}</p>`}</header>
   ${dayNav(dayLabel())}
   <section aria-label="Discipline"><div class="ch"><h2>Discipline</h2></div>${disc}</section>
   <section aria-label="Stool log"><div class="ch"><h2>Stool log</h2></div>
@@ -466,6 +485,9 @@ function renderDiet(){
 /* ---------- 4 WORKOUT ---------- */
 /* the lifting week (3 gym evenings, 3 morning circuits, 1 light-cardio day) started the day that version was first opened; earlier days keep the old week */
 const V4_FROM=(()=>{let v=S.get("v4From",null);if(!isDate(v)){v=todayKey();S.set("v4From",v)}return v})();
+/* the Nov 29, 2026 week starts the day this version is first opened: every weekday morning at home (Zone 2 + the Rogan kettlebell routine),
+   Lower on Tuesday and Upper on Thursday after work, VO2 max on Saturday, and Sunday for a missed session or a stretch */
+const V5_FROM=(()=>{let v=S.get("v5From",null);if(!isDate(v)){v=todayKey();S.set("v5From",v)}return v})();
 const MOVE_OLD=[
  {kind:"kb",name:"Kettlebells, 30 min",sub:"Full body, stop two reps short",mins:30},
  {kind:"z2",name:"Easy treadmill, 30 min",sub:"Talk-test pace: full sentences",mins:30},
@@ -480,22 +502,78 @@ const GYM={kind:"gym",name:"Gym: compound lifts, 45 min",sub:"Deadlift, chest pr
 const AMC={kind:"am",name:"Morning circuit, 30 min",sub:"Light cardio, kettlebell, push-ups, Hindu squats, plank",mins:30};
 const EASY={kind:"easy",name:"Light cardio, 30 min",sub:"Easy walk or treadmill. Nothing else today",mins:30};
 const MOVE=[GYM,AMC,GYM,AMC,GYM,AMC,EASY];
-const KIND={gym:GYM,am:AMC,easy:EASY,kb:MOVE_OLD[0],z2:MOVE_OLD[1],walk:MOVE_OLD[4],long:MOVE_OLD[5],rest:MOVE_OLD[6]};
-const KORDER=["gym","am","easy","kb","z2","walk","long","rest"],KPICK=["gym","am","easy","rest"];
-/* the plan can be changed from any day on. wp:<date> = {kind, ex:{<kind>:[rows]}}.
-   A changed kind repeats on that weekday from then on; a changed exercise list is used by every later session of that kind. */
+/* the Nov 29 week: a morning block at home Monday to Friday, plus one gym session on Tuesday, Thursday, Saturday and Sunday */
+const HOME={kind:"home",name:"Morning block, 40 min",sub:"Zone 2, then the Rogan warm-up and kettlebell circuit",mins:40,tag:"Home · 35 to 40 min"};
+const LOWER={kind:"lower",name:"Lower, 45 min",sub:"Squat, deadlift, dead hang",mins:45,pm:1,tag:"After work · 45 min"};
+const UPPER={kind:"upper",name:"Upper, 45 min",sub:"Bench press, barbell row, military press, dead hang",mins:45,pm:1,tag:"After work · 45 min"};
+const VO2={kind:"vo2",name:"VO2 max, 45 min",sub:"Norwegian 4×4 on the treadmill",mins:45,tag:"Gym · 45 min"};
+const SUN={kind:"sun",name:"Backup or stretch",sub:"A missed session, or a 15-minute stretch",mins:15,tag:"Gym · 15 to 45 min"};
+/* am = the morning block that day; kind = the gym session ("none" for none) */
+const MOVE5=[{am:1,kind:"none"},{am:1,kind:"lower"},{am:1,kind:"none"},{am:1,kind:"upper"},{am:1,kind:"none"},{am:0,kind:"vo2"},{am:0,kind:"sun"}];
+const KIND={home:HOME,lower:LOWER,upper:UPPER,vo2:VO2,sun:SUN,gym:GYM,am:AMC,easy:EASY,kb:MOVE_OLD[0],z2:MOVE_OLD[1],walk:MOVE_OLD[4],long:MOVE_OLD[5],rest:MOVE_OLD[6]};
+const KORDER=["home","lower","upper","vo2","sun","gym","am","easy","kb","z2","walk","long","rest"],KPICK=["lower","upper","vo2","sun"];
+/* the plan can be changed from any day on. wp:<date> = {kind, am, ex:{<kind>:[rows]}}.
+   A changed kind or morning block repeats on that weekday from then on; a changed exercise list is used by every later session of that kind.
+   From v5From on, only changes made from then on count, so edits to the old week don't carry into the new one. */
 let wpIdx=null;
 function wpAll(){
  if(!wpIdx)wpIdx=S.keys().filter(k=>k.indexOf("wp:")===0).map(k=>k.slice(3)).filter(isDate).sort().reverse()
-  .map(d=>{const v=obj(S.get("wp:"+d,{}));return {d,dw:dow(d),kind:KIND[v.kind]?v.kind:null,ex:obj(v.ex)}});
+  .map(d=>{const v=obj(S.get("wp:"+d,{}));return {d,dw:dow(d),kind:KIND[v.kind]||v.kind==="none"?v.kind:null,am:typeof v.am==="boolean"?v.am:null,ex:obj(v.ex)}});
  return wpIdx;
 }
+/* the day's gym session (before v5From: the day's only session) */
 function kindFor(date){
- const dw=dow(date),hit=wpAll().find(x=>x.d<=date&&x.dw===dw&&x.kind);
+ const dw=dow(date);
+ if(date>=V5_FROM){const hit=wpAll().find(x=>x.d<=date&&x.d>=V5_FROM&&x.dw===dw&&x.kind);return hit?hit.kind:MOVE5[dw].kind}
+ const hit=wpAll().find(x=>x.d<=date&&x.dw===dw&&x.kind&&x.kind!=="none");
  return hit?hit.kind:(date>=V4_FROM?MOVE:MOVE_OLD)[dw].kind;
 }
-const moveFor=date=>KIND[kindFor(date)];
+function amFor(date){
+ if(date<V5_FROM)return false;
+ const dw=dow(date),hit=wpAll().find(x=>x.d<=date&&x.d>=V5_FROM&&x.dw===dw&&x.am!=null);
+ return hit?hit.am:!!MOVE5[dw].am;
+}
+/* a day's sessions in order: the morning block (ticked as n_am), then the gym session (n_move) */
+function sessionsFor(date){
+ const k=kindFor(date);
+ if(date<V5_FROM)return KIND[k]?[{id:"n_move",kind:k}]:[];
+ return (amFor(date)?[{id:"n_am",kind:"home"}]:[]).concat(k!=="none"&&KIND[k]?[{id:"n_move",kind:k}]:[]);
+}
+/* the morning circuit is 2 rounds on a day that also has Lower or Upper */
+const gymDay=date=>sessionsFor(date).some(s=>KIND[s.kind].pm);
 const MOVE_HOW={
+ home:["Treadmill, 15 minutes of Zone 2: brisk incline walk (6 to 10%) or easy jog at 110 to 130 bpm. You can talk in full sentences.",
+     "Warm-up, 2 rounds: 20 push-ups, 20 Hindu squats, then 30 seconds of hip and shoulder circles.",
+     "Kettlebell circuit, 10 per arm of each, back to back: one-arm swing, clean & press, windmill, renegade row + push-up. Rest 60 seconds after each round.",
+     "Rounds: 3 on Monday, Wednesday and Friday; 2 on Tuesday and Thursday, so you're fresh for the evening lifts.",
+     "Bell: start every move on the 30 lb. Swings go to the 60 lb first; for the press, windmill and row, a 40 to 45 lb bell is the next step.",
+     "One 30 lb bell for renegade rows: rest the other hand on a block of the same height, do 10 on one side, then switch.",
+     "Breathe out on every effort. Never hold your breath and strain."],
+ lower:["Warm-up: 5 minutes easy on the treadmill, then a squat ramp-up: empty bar × 10, then 2 lighter sets of 5.",
+     "Back squat 4 × 10, then deadlift 3 × 10 after one lighter set. Rest 2 minutes between sets.",
+     "How heavy: a weight you could lift 12 times, stopped at 10. Never grind out or miss a rep.",
+     "Progress: when every set gets 10 clean reps, add 5 lb to the squat and 10 lb to the deadlift next week. Stuck two weeks running: drop 10% and build back up.",
+     "Rack taken? Front squat or Bulgarian split squat for the squat, Romanian deadlift for the deadlift. Same sets, reps and rest.",
+     "Hemorrhoids: brace, then breathe out through pursed lips as you drive up. No breath-holding, no lifting belt.",
+     "Finish with a dead hang, 2 × 30 to 60 seconds.",
+     "Change out of sweaty gear straight after. No sauna, no hot tub."],
+ upper:["Warm-up: 5 minutes easy on the treadmill, then a bench ramp-up: empty bar × 10, then 2 lighter sets of 5.",
+     "Bench press 4 × 10, bent-over barbell row 4 × 10, standing military press 3 × 10. Rest 2 minutes between sets.",
+     "How heavy: a weight you could lift 12 times, stopped at 10. Use a spotter or the rack's safety arms on the bench.",
+     "Progress: add 5 lb to a lift once every set gets 10 clean reps.",
+     "Hemorrhoids: breathe out as you press or pull. No breath-holding, no lifting belt.",
+     "Finish with a dead hang, 2 × 30 to 60 seconds.",
+     "Change out of sweaty gear straight after. No sauna, no hot tub."],
+ vo2:["Warm-up, 10 minutes: easy walk building to a jog or brisk incline walk, up to about 130 bpm.",
+     "4 hard intervals of 4 minutes: run, or fast walk at 8 to 12% incline, reaching 165 to 175 bpm by the last 2 minutes. 3 easy minutes between them at about 130 bpm.",
+     "Cool down for 5 minutes, then a dead hang, 2 × 30 to 60 seconds.",
+     "Pace the first interval: hard but steady, something you could hold for 4 minutes, not 5. By the end you can only get out a few words.",
+     "Treadmill or rower, not the bike.",
+     "Sick, slept badly or still sore from Thursday? Do 30 minutes of Zone 2 instead."],
+ sun:["Missed a session this week? Do it today: Lower, Upper or the 4×4.",
+     "Missed two or more: do one only, in this order: Lower, Upper, VO2 max. Never stack two sessions in one day.",
+     "Missed nothing: 2 rounds of world's greatest stretch (5 per side), 90/90 hip stretch (60 s per side), couch stretch (60 s per side) and a dead hang (30 to 60 s).",
+     "Slow breathing, a mild stretch, never pain. Missed mornings don't get made up."],
  gym:["Warm-up: 5 minutes easy, then one light set of each lift.",
      "Deadlift 3 × 6, chest press 3 × 8, bent-over barbell row 3 × 8, military press 3 × 8.",
      "Moderate load: finish every set with 2 to 3 reps left. No grinding, no failure, no max attempts.",
@@ -518,10 +596,18 @@ const MOVE_HOW={
  walk:["An easy 15-minute walk, then 5 minutes of hip and shoulder circles."],
  long:["Outside if you can, ideally together.","Conversational pace the whole way. It counts as fun too."],
  rest:["Rest is part of the plan. Keep the after-dinner walk and your pelvic floor sets."]};
-/* the three things the week matrix ticks */
+/* form videos for each session, opened from its how-to sheet */
+const YT="https://www.youtube.com/watch?v=";
+const VIDS={
+ home:[["The Joe Rogan kettlebell routine","https://youtube.com/shorts/7JuodloLh4k"],["Zone 2 (Peter Attia)",YT+"UThuWiIKEBc"],["Push-up",YT+"WDIpL0pjun0"],["Hindu squat",YT+"rpZ43dKjFPE"],["Hip circles",YT+"qkrJXGVj_OQ"],["Arm circles",YT+"9XvHnPTMbx8"],["One-arm swing",YT+"5i_xp1vtkc4"],["Clean & press",YT+"lbuIHb_C4FU"],["Windmill",YT+"ZT9whcLgLR4"],["Renegade row + push-up",YT+"FvpIi7hYoAY"]],
+ lower:[["Back squat (Alan Thrall)",YT+"UFs6E3Ti1jg"],["Deadlift (Alan Thrall)",YT+"wYREQkVtvEc"],["Dead hang",YT+"3CEmHJXbNpc"]],
+ upper:[["Bench press (Jeff Nippard)",YT+"vcBig73ojpE"],["Barbell row",YT+"kBWAon7ItDw"],["Military press",YT+"nNMR9fRGRjQ"],["Dead hang",YT+"3CEmHJXbNpc"]],
+ vo2:[["Norwegian 4×4 for beginners",YT+"uFr_6iq5hwg"],["Dead hang",YT+"3CEmHJXbNpc"]],
+ sun:[["World's greatest stretch",YT+"juiTN7AItyQ"],["90/90 hip stretch",YT+"i7HBLjNvayU"],["Couch stretch",YT+"-rsIS-wl-ig"],["Dead hang",YT+"3CEmHJXbNpc"]]};
+/* the things the week matrix ticks: the morning block (n_am), the gym session (n_move), and the two daily rows */
 function woStep(date,id){
- const mv=moveFor(date);
- if(id==="n_move")return {id,mv:1,kind:mv.kind,timer:mv.mins,how:MOVE_HOW[mv.kind],name:mv.name,sub:mv.sub};
+ if(id==="n_move"||id==="n_am"){const s=sessionsFor(date).find(x=>x.id===id),mv=s&&KIND[s.kind];if(!mv)return null;
+  return {id,mv:1,kind:s.kind,timer:mv.mins,how:MOVE_HOW[s.kind],name:mv.name,sub:mv.sub}}
  if(id==="n_walk")return {id,mv:1,name:"15-minute walk"};
  if(id==="n_pf")return {id,mv:1,name:"Pelvic floor sets"};
  return null;
@@ -530,6 +616,11 @@ const autoStep=(date,st)=>(st.id==="n_move"&&st.kind==="rest")||(!!st.mv&&!!dayD
 const stepDone=(date,st)=>autoStep(date,st)||tick(date,st.id);
 /* what gets logged for each kind of session: s sets, r reps, w weight in lb, m minutes. The numbers are the targets, shown as placeholders. */
 const WO={
+ home:[["z2","Treadmill, Zone 2",{m:15}],["pu","Push-ups",{s:2,r:20}],["hs","Hindu squats",{s:2,r:20}],["sw","One-arm swing, per arm",{s:3,r:10,w:30}],["kcp","Clean & press, per arm",{s:3,r:10,w:30}],["wm","Windmill, per arm",{s:3,r:10,w:30}],["rr","Renegade row + push-up",{s:3,r:10,w:30}]],
+ lower:[["sq","Back squat",{s:4,r:10,w:""}],["dl","Deadlift",{s:3,r:10,w:""}],["hang","Dead hang",{s:2,m:.5}],["time","Whole session",{m:45}]],
+ upper:[["bp","Bench press",{s:4,r:10,w:""}],["row","Bent-over row",{s:4,r:10,w:""}],["mp","Military press",{s:3,r:10,w:""}],["hang","Dead hang",{s:2,m:.5}],["time","Whole session",{m:45}]],
+ vo2:[["int","4-minute intervals",{s:4,m:4}],["hang","Dead hang",{s:2,m:.5}],["time","Whole session",{m:45}]],
+ sun:[["bkp","Backup session, if any",{m:""}],["wgs","World's greatest stretch",{s:2,r:5}],["h90","90/90 hip stretch",{s:2,m:1}],["cch","Couch stretch",{s:2,m:1}],["hang","Dead hang",{s:2,m:.5}]],
  gym:[["dl","Deadlift",{s:3,r:6,w:""}],["cp","Chest press",{s:3,r:8,w:""}],["row","Bent-over row",{s:3,r:8,w:""}],["mp","Military press",{s:3,r:8,w:""}],["hang","Dead hang",{s:2,m:.5}],["time","Whole session",{m:45}]],
  am:[["card","Light cardio",{m:10}],["kb","Kettlebell swings",{s:3,r:10,w:30}],["pu","Push-ups",{s:3,r:12}],["hs","Hindu squats",{s:3,r:15}],["pl","Plank",{s:3,m:.5}]],
  easy:[["card","Light cardio",{m:30}]],
@@ -540,15 +631,19 @@ const woLog=date=>obj(S.get("wo:"+date,{}));
 /* a day's exercises: {k, n, and any of s r w m}. A field that is there gets a box in the log; its number is the target ("" = no target). */
 function exClean(x){const o={k:String(x.k),n:String(x.n||"")};
  WOF.forEach(([f])=>{if(f in x){const n=parseFloat(x[f]);o[f]=x[f]===""||x[f]==null||!isFinite(n)?"":n}});return o}
-function exStored(date){
- const kind=kindFor(date),hit=wpAll().find(x=>x.d<=date&&Array.isArray(x.ex[kind]));
+function exStored(date,kind){
+ const hit=wpAll().find(x=>x.d<=date&&Array.isArray(x.ex[kind]));
  return hit?hit.ex[kind].filter(x=>x&&typeof x==="object"&&x.k!=null).map(exClean):null;
 }
-const exList=date=>exStored(date)||(WO[kindFor(date)]||[]).map(([k,n,tg])=>Object.assign({k,n},tg));
-function saveEx(date,list){const v=Object.assign({},obj(S.get("wp:"+date,{})));v.ex=Object.assign({},obj(v.ex),{[kindFor(date)]:list});S.set("wp:"+date,v);wpIdx=null}
+function exList(date,kind){
+ const st=exStored(date,kind);if(st)return st;
+ const two=kind==="home"&&gymDay(date);
+ return (WO[kind]||[]).map(([k,n,tg])=>{const x=Object.assign({k,n},tg);if(two&&["sw","kcp","wm","rr"].includes(k))x.s=2;return x});
+}
+function saveEx(date,kind,list){const v=Object.assign({},obj(S.get("wp:"+date,{})));v.ex=Object.assign({},obj(v.ex),{[kind]:list});S.set("wp:"+date,v);wpIdx=null}
 const exLine=x=>x.n+(x.s&&x.r?` ${x.s} × ${x.r}`:x.s?` ${x.s} sets`:"")+(x.w?` ${x.w} lb`:"")+(x.m?` ${x.m} min`:"");
 /* the lines of each write-up that name exercises; they give way to the list once it has been edited */
-const HOW_EX={gym:[1,5],am:[0,1],easy:[0,1]};
+const HOW_EX={home:[1,2],lower:[1],upper:[1],vo2:[1],sun:[2],gym:[1,5],am:[0,1],easy:[0,1]};
 /* the most recent earlier entry for an exercise, to beat or match */
 function woLast(ex,date){
  for(let i=1;i<=70;i++){const e=obj(woLog(addDays(date,-i))[ex]);
@@ -556,11 +651,14 @@ function woLast(ex,date){
  return "";
 }
 /* the week as a matrix: type of workout down the side, day across the top. Tap a circle to tick it, a day to open its log. */
-const MKN={gym:"Compound lifts",am:"Morning circuit",easy:"Light cardio only",kb:"Kettlebells",z2:"Easy treadmill",walk:"Walk + mobility",long:"Long walk",rest:"Rest"};
+const MKN={home:"Morning block",lower:"Lower",upper:"Upper",vo2:"VO2 max",sun:"Backup or stretch",gym:"Compound lifts",am:"Morning circuit",easy:"Light cardio only",kb:"Kettlebells",z2:"Easy treadmill",walk:"Walk + mobility",long:"Long walk",rest:"Rest"};
+const MKS={home:"Morning",lower:"Lower",upper:"Upper",vo2:"VO2 max",sun:"Backup or stretch"};
 const WD=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 function moveMatrix(mon,selD){
  const tk=todayKey(),days=Array.from({length:7},(_,i)=>addDays(mon,i)),si=days.indexOf(selD);
- const wk=days.map(kindFor),kinds=KORDER.filter(k=>wk.includes(k)||(woEdit&&KPICK.includes(k)));
+ const ss=days.map(sessionsFor),has=k=>ss.some(l=>l.some(s=>s.kind===k));
+ const editable=k=>k==="home"||KPICK.includes(k);
+ const kinds=KORDER.filter(k=>has(k)||(woEdit&&editable(k)));
  const cell=(d,i,id,name,rest)=>{
   const t=i===si?' class="t"':"";
   if(rest)return `<td${t}><span><i class="mk rest"></i><span class="sr">Rest</span></span></td>`;
@@ -570,67 +668,78 @@ function moveMatrix(mon,selD){
   return `<td${t}><button type="button" data-act="${auto?"autoinfo":"tick"}" data-id="${id}" data-d="${d}" aria-pressed="${on}" aria-label="${esc(name)}, ${WD[i]}${on?": done":""}">${mk}</button></td>`;
  };
  const head=`<thead><tr><th scope="col"><span class="sr">Workout</span></th>${days.map((d,i)=>`<th scope="col"${i===si?' class="t"':""}><button type="button" data-act="wday" data-d="${d}" aria-pressed="${i===si}" aria-label="${WD[i]}, ${esc(md(d))}: open the log">${"MTWTFSS"[i]}</button></th>`).join("")}</tr></thead>`;
- /* while editing, every row is a choice: one workout per day, today onward */
- const pick=(d,i,k)=>{const on=wk[i]===k,t=i===si?' class="t"':"",mk=`<i class="mk pl${on?" on":""}"></i>`;
-  if(d<tk)return `<td${t}><span style="opacity:.3">${on?mk:""}</span></td>`;
-  return `<td${t}><button type="button" data-act="wkind" data-d="${d}" data-k="${k}" aria-pressed="${on}" aria-label="${MKN[k]||k}, ${WD[i]}${on?": planned":""}">${mk}</button></td>`};
+ /* while editing, today onward: the morning block is on or off each day, and a day takes at most one gym session (tap it again to clear it) */
+ const pick=(d,i,k)=>{const on=ss[i].some(s=>s.kind===k),t=i===si?' class="t"':"",mk=`<i class="mk pl${on?" on":""}"></i>`;
+  if(d<tk||d<V5_FROM||!editable(k))return `<td${t}><span style="opacity:.3">${on?mk:""}</span></td>`;
+  return `<td${t}><button type="button" data-act="${k==="home"?"wam":"wkind"}" data-d="${d}" data-k="${k}" aria-pressed="${on}" aria-label="${MKN[k]||k}, ${WD[i]}${on?": planned":""}">${mk}</button></td>`};
  const rows=kinds.map(k=>{
-  const first=wk[si]===k?si:wk.lastIndexOf(k),x=KIND[k],sub=x.tag||(x.mins?x.mins+" min":""),lab=`${MKN[k]||k}${sub?`<small>${sub}</small>`:""}`;
-  return `<tr><th scope="row">${first>=0&&!woEdit?`<button type="button" data-act="how" data-id="n_move" data-d="${days[first]}">${lab}</button>`:`<span>${lab}</span>`}</th>${days.map((d,i)=>woEdit?pick(d,i,k):wk[i]===k?cell(d,i,"n_move",MKN[k]||k,k==="rest"):`<td${i===si?' class="t"':""}></td>`).join("")}</tr>`}).join("");
+  let first=ss[si]&&ss[si].some(s=>s.kind===k)?si:-1;for(let i=6;first<0&&i>=0;i--)if(ss[i].some(s=>s.kind===k))first=i;
+  const fs=first>=0?ss[first].find(s=>s.kind===k):null,x=KIND[k],sub=x.tag||(x.mins?x.mins+" min":""),lab=`${MKN[k]||k}${sub?`<small>${sub}</small>`:""}`;
+  return `<tr><th scope="row">${fs&&!woEdit?`<button type="button" data-act="how" data-id="${fs.id}" data-d="${days[first]}">${lab}</button>`:`<span>${lab}</span>`}</th>${days.map((d,i)=>{if(woEdit)return pick(d,i,k);const s=ss[i].find(y=>y.kind===k);
+   return s?cell(d,i,s.id,MKN[k]||k,k==="rest"):`<td${i===si?' class="t"':""}></td>`}).join("")}</tr>`}).join("");
  const daily=woEdit?"":`<tr class="gh"><th scope="colgroup" colspan="8">EVERY DAY</th></tr>`+[["n_walk","After-dinner walk","15 min"],["n_pf","Pelvic floor","Daily sets"]].map(([id,n,sub])=>
   `<tr><th scope="row"><span>${n}<small>${sub}</small></span></th>${days.map((d,i)=>cell(d,i,id,n,false)).join("")}</tr>`).join("");
  return `<table class="mx"><colgroup><col class="c0"><col span="7"></colgroup>${head}<tbody>${rows}${daily}</tbody></table>`;
 }
-/* the day's log as a matrix: exercise down the side; sets, reps, weight and minutes across the top */
-function logMatrix(date){
- const tk=todayKey(),list=exList(date).filter(x=>x.n.trim()).concat([{k:"walk",n:"After-dinner walk",m:15}]),log=woLog(date),fut=date>tk;
+/* one session's log as a matrix: exercise down the side; sets, reps, weight and minutes across the top. The day's last block also carries the walk. */
+function logMatrix(date,kind,walk){
+ const tk=todayKey(),list=exList(date,kind).filter(x=>x.n.trim()).concat(walk?[{k:"walk",n:"After-dinner walk",m:15}]:[]),log=woLog(date),fut=date>tk;
+ if(!list.length)return "";
  const rows=list.map(tg=>{const k=tg.k,name=esc(tg.n),e=obj(log[k]),last=woLast(k,date);
   return `<tr><th scope="row"><span>${name}${last?`<small>Last: ${esc(last)}</small>`:""}</span></th>${WOF.map(([f,l])=>f in tg
    ?`<td><input class="wi" type="text" inputmode="decimal" maxlength="5" data-in="wo" data-d="${date}" data-k="${esc(k)}" data-f="${f}" value="${e[f]!=null?esc(e[f]):""}" placeholder="${tg[f]===""?"":tg[f]}" aria-label="${name}: ${f==="s"?"sets":f==="r"?"reps":f==="w"?"weight in pounds":"minutes"}"${fut?" disabled":""}></td>`
    :`<td><span class="na" aria-hidden="true">–</span></td>`).join("")}</tr>`}).join("");
  return `<table class="mx lg"><colgroup><col class="c0"><col span="4"></colgroup><thead><tr><th scope="col"><span class="sr">Exercise</span></th>${WOF.map(([f,l])=>`<th scope="col">${l}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
 }
-/* the chosen day's exercises as an editable list: name, then the four targets */
-function woEditor(date){
- const rows=exList(date).map(x=>`<div class="we"><div class="wen"><input class="inp" type="text" maxlength="40" value="${esc(x.n)}" placeholder="Exercise" data-in="wx" data-f="n" data-k="${esc(x.k)}" data-d="${date}" aria-label="Exercise">
-   <button type="button" class="xb" data-act="wxdel" data-k="${esc(x.k)}" data-d="${date}" aria-label="Remove ${esc(x.n||"this row")}">×</button></div>
-  <div class="wet">${WOF.map(([f,l])=>`<label><span>${l}</span><input class="wi" type="text" inputmode="decimal" maxlength="5" value="${x[f]!=null&&x[f]!==""?esc(x[f]):""}" data-in="wx" data-f="${f}" data-k="${esc(x.k)}" data-d="${date}"></label>`).join("")}</div></div>`).join("");
- return `<div>${rows||`<p class="none">${kindFor(date)==="rest"?"Rest day.":"No exercises yet."}</p>`}</div><button type="button" class="btn wide dash" data-act="wxadd" data-d="${date}">Add a row</button>`;
+/* one session's exercises as an editable list: name, then the four targets */
+function woEditor(date,kind){
+ const rows=exList(date,kind).map(x=>`<div class="we"><div class="wen"><input class="inp" type="text" maxlength="40" value="${esc(x.n)}" placeholder="Exercise" data-in="wx" data-f="n" data-k="${esc(x.k)}" data-kd="${kind}" data-d="${date}" aria-label="Exercise">
+   <button type="button" class="xb" data-act="wxdel" data-k="${esc(x.k)}" data-kd="${kind}" data-d="${date}" aria-label="Remove ${esc(x.n||"this row")}">×</button></div>
+  <div class="wet">${WOF.map(([f,l])=>`<label><span>${l}</span><input class="wi" type="text" inputmode="decimal" maxlength="5" value="${x[f]!=null&&x[f]!==""?esc(x[f]):""}" data-in="wx" data-f="${f}" data-k="${esc(x.k)}" data-kd="${kind}" data-d="${date}"></label>`).join("")}</div></div>`).join("");
+ return `<div>${rows||`<p class="none">No exercises yet.</p>`}</div><button type="button" class="btn wide dash" data-act="wxadd" data-d="${date}" data-kd="${kind}">Add a row</button>`;
 }
 function renderWorkout(){
  const tk=todayKey(),mon=addDays(mondayOf(tk),wkOff*7),sun=addDays(mon,6);
  let sd=woSel&&woSel>=mon&&woSel<=sun?woSel:(wkOff===0?tk:mon);
- const mv=moveFor(sd),title=wkOff===0?"This week":wkOff===-1?"Last week":wkOff===1?"Next week":`${md(mon)} to ${md(sun)}`;
- const when=sd===tk?" · today":sd===addDays(tk,1)?" · tomorrow":"",ed=woEdit&&sd>=tk,kn=MKN[mv.kind]||mv.name;
- return `<header><div class="ch"><h1>Workout</h1><button type="button" class="lnk" data-act="wedit">${woEdit?"Done":"Edit plan"}</button></div><p class="intro">Moderate only: every set ends with 2 to 3 reps left.</p></header>
+ const title=wkOff===0?"This week":wkOff===-1?"Last week":wkOff===1?"Next week":`${md(mon)} to ${md(sun)}`;
+ const when=sd===tk?" · today":sd===addDays(tk,1)?" · tomorrow":"",ed=woEdit&&sd>=tk;
+ const ss=sessionsFor(sd).filter(s=>s.kind!=="rest"),kn=ss.length?ss.map(s=>MKS[s.kind]||MKN[s.kind]||s.kind).join(" + "):"Rest";
+ /* one block per session: its name, a way into how to do it, then its log (or its exercise list while editing) */
+ const blocks=ss.map((s,i)=>{const x=KIND[s.kind];
+  return `<div class="ses"><p class="grp">${esc((MKN[s.kind]||x.name).toUpperCase())}</p>${ed?"":`<button type="button" class="lnk" data-act="how" data-id="${s.id}" data-d="${sd}">How to</button>`}</div>
+   ${ed?woEditor(sd,s.kind):logMatrix(sd,s.kind,i===ss.length-1)}`}).join("");
+ const none=ed?`<p class="none">Nothing planned. Tap a circle above to add a workout.</p>`:`<p class="none">Rest day.</p>${logMatrix(sd,"rest",true)}`;
+ return `<header><div class="ch"><h1>Workout</h1><button type="button" class="lnk" data-act="wedit">${woEdit?"Done":"Edit plan"}</button></div><p class="intro">Every set ends with 2 reps left. Breathe out on the effort.</p></header>
   <section aria-label="The week"><div class="wkn"><button type="button" data-act="wk" data-v="-1" aria-label="Earlier week">${I.back}</button><h2>${esc(title)}</h2>
     <button type="button" data-act="wk" data-v="1" aria-label="Later week"${wkOff>=4?" disabled":""}>${I.chev}</button></div>
    ${moveMatrix(mon,sd)}
-   <p class="note">${woEdit?"Tap a circle to put that workout on that day. It stays on that weekday from then on. Tap a day letter to edit its exercises.":"Tap a circle to tick it, a day letter to open its log, or a workout name for the sets and reps."}</p></section>
+   <p class="note">${woEdit?"Tap a circle to put that workout on that day, or tap it again to clear it. It stays on that weekday from then on. Tap a day letter to edit its exercises.":"Tap a circle to tick it, a day letter to open its log, or a workout name for how to do it."}</p></section>
   <section aria-label="${ed?"Exercises":"Log"}"><div class="ch"><h2>${esc(wdmd(sd))}${when}</h2><span>${esc(kn)}</span></div>
-   ${ed?woEditor(sd):logMatrix(sd)}
-   <p class="note">${ed?`The numbers are the targets; leave a box empty for none. Later ${esc(kn.toLowerCase())} days use this list too.`:sd>tk?"This day hasn't come yet. The grey numbers are the targets.":"Type what you did; it saves as you go. Grey numbers are the targets. Weight is per bar or bell, in pounds. Half a minute is 0.5."}</p></section>`;
+   ${blocks||none}
+   ${ss.length?`<p class="note">${ed?"The numbers are the targets; leave a box empty for none. Later days with the same workout use this list too.":sd>tk?"This day hasn't come yet. The grey numbers are the targets.":"Type what you did; it saves as you go. Grey numbers are the targets. Weight is per bar or bell, in pounds. Half a minute is 0.5."}</p>`:""}</section>`;
 }
 
-/* ---------- 5 EJACULATION ---------- */
-/* one week, two rows: Plan can be set for any day, Actual only up to today */
+/* ---------- 5 SPERM MAXX (was Ejaculation) ---------- */
+/* one week, two rows, ticked up to today: oxytocin (2 a week minimum) and external (2 a month maximum) */
 function renderEj(){
- const tk=todayKey(),mon=addDays(mondayOf(tk),ejOff*7),sun=addDays(mon,6),days=Array.from({length:7},(_,i)=>addDays(mon,i));
- const title=ejOff===0?"This week":ejOff===1?"Next week":ejOff===-1?"Last week":`${md(mon)} to ${md(sun)}`;
+ const tk=todayKey(),mon=addDays(mondayOf(tk),ejOff*7),sun=addDays(mon,6),days=weekOf(mon);
+ const title=ejOff===0?"This week":ejOff===-1?"Last week":`${md(mon)} to ${md(sun)}`;
  const cls=d=>d===tk?' class="t"':"";
  const head=days.map((d,i)=>`<th scope="col"${cls(d)}>${"MTWTFSS"[i]}<small class="num">${parseD(d).getDate()}</small></th>`).join("");
- const plan=days.map((d,i)=>{const on=planOn(d);
-  return `<td${cls(d)}><button type="button" data-act="ejp" data-d="${d}" aria-pressed="${on}" aria-label="Plan, ${WD[i]} ${esc(md(d))}${on?": planned":""}"><i class="mk pl${on?" on":""}"></i></button></td>`}).join("");
- const act=days.map((d,i)=>{const on=relOn(d);
+ const row=(name,act,isOn)=>days.map((d,i)=>{const on=isOn(d);
   if(d>tk)return `<td${cls(d)}><span></span></td>`;
-  return `<td${cls(d)}><button type="button" data-act="eja" data-d="${d}" aria-pressed="${on}" aria-label="Actual, ${WD[i]} ${esc(md(d))}${on?": done":""}"><i class="mk${on?" on":""}">${on?I.check:""}</i></button></td>`}).join("");
- const np=days.filter(planOn).length,na=days.filter(relOn).length;
- return `<header><h1>Ejaculation</h1></header>
+  return `<td${cls(d)}><button type="button" data-act="${act}" data-d="${d}" aria-pressed="${on}" aria-label="${name}, ${WD[i]} ${esc(md(d))}${on?": done":""}"><i class="mk${on?" on":""}">${on?I.check:""}</i></button></td>`}).join("");
+ /* external counts the calendar month up to the end of the week shown (or today) */
+ const ref=sun<tk?sun:tk,no=days.filter(oxyOn).length,ne=monthTo(ref).filter(extOn).length;
+ const mon2=parseD(ref).toLocaleDateString(undefined,{month:"long"});
+ return `<header><h1>Sperm Maxx</h1><p class="intro">Oxytocin twice a week minimum. External twice a month maximum.</p></header>
   <section aria-label="The week"><div class="wkn"><button type="button" data-act="ejwk" data-v="-1" aria-label="Earlier week"${ejOff<=-26?" disabled":""}>${I.back}</button><h2>${esc(title)}</h2>
-    <button type="button" data-act="ejwk" data-v="1" aria-label="Later week"${ejOff>=12?" disabled":""}>${I.chev}</button></div>
+    <button type="button" data-act="ejwk" data-v="1" aria-label="Later week"${ejOff>=0?" disabled":""}>${I.chev}</button></div>
    <table class="mx ej"><colgroup><col class="c0"><col span="7"></colgroup><thead><tr><th scope="col"><span class="sr">Row</span></th>${head}</tr></thead>
-    <tbody><tr><th scope="row"><span>Plan</span></th>${plan}</tr><tr><th scope="row"><span>Actual</span></th>${act}</tr></tbody></table>
-   <p class="note num">Planned ${np} · Actual ${na}</p></section>`;
+    <tbody><tr><th scope="row"><span>Oxytocin</span></th>${row("Oxytocin","ejo",oxyOn)}</tr><tr><th scope="row"><span>External</span></th>${row("External","eje",extOn)}</tr></tbody></table></section>
+  <section aria-label="Targets">
+   <div class="ch"><h2>Oxytocin, ${ejOff===0?"this week":"that week"}</h2><span class="num${no>=2?" ok":""}">${no} of 2 minimum</span></div>
+   <div class="ch"><h2>External in ${esc(mon2)}</h2><span class="num${ne>2?" bad":""}">${ne} of 2 maximum</span></div></section>`;
 }
 
 /* =================== ACTIONS =================== */
@@ -671,23 +780,30 @@ const ACT={
  /* workout */
  wk:d=>{wkOff=Math.min(4,Math.max(-26,wkOff+Number(d.v)));woSel=null;renderAll()},
  wedit:()=>{if(woEdit)endWoEdit();else woEdit=true;renderAll()},
- wkind:d=>{if(d.d<todayKey()||!KIND[d.k])return;woSel=d.d;
-  if(kindFor(d.d)!==d.k){const v=Object.assign({},obj(S.get("wp:"+d.d,{})));v.kind=d.k;S.set("wp:"+d.d,v);wpIdx=null}
+ /* a gym session on a day; tapping the one already there clears it */
+ wkind:d=>{if(d.d<todayKey()||d.d<V5_FROM||!KPICK.includes(d.k))return;woSel=d.d;
+  const v=Object.assign({},obj(S.get("wp:"+d.d,{})));v.kind=kindFor(d.d)===d.k?"none":d.k;S.set("wp:"+d.d,v);wpIdx=null;
   renderAll()},
- wxadd:d=>{if(d.d<todayKey())return;const list=exList(d.d),k="u"+Date.now().toString(36);list.push({k,n:"",s:"",r:"",w:"",m:""});saveEx(d.d,list);
+ /* the morning block on or off that day */
+ wam:d=>{if(d.d<todayKey()||d.d<V5_FROM)return;woSel=d.d;
+  const v=Object.assign({},obj(S.get("wp:"+d.d,{})));v.am=!amFor(d.d);S.set("wp:"+d.d,v);wpIdx=null;
+  renderAll()},
+ wxadd:d=>{if(d.d<todayKey()||!WO[d.kd])return;const list=exList(d.d,d.kd),k="u"+Date.now().toString(36);list.push({k,n:"",s:"",r:"",w:"",m:""});saveEx(d.d,d.kd,list);
   refocus=`[data-in="wx"][data-f="n"][data-k="${k}"]`;renderAll()},
- wxdel:d=>{const undo=keep("wp:"+d.d);saveEx(d.d,exList(d.d).filter(x=>x.k!==String(d.k)));renderAll();toast("Removed",undo)},
+ wxdel:d=>{if(!WO[d.kd])return;const undo=keep("wp:"+d.d);saveEx(d.d,d.kd,exList(d.d,d.kd).filter(x=>x.k!==String(d.k)));renderAll();toast("Removed",undo)},
  wday:d=>{woSel=d.d;renderAll()},
  autoinfo:d=>{const st=woStep(d.d||todayKey(),d.id);if(st)toast(st.kind==="rest"?"Rest day: nothing to tick":"Sick day: workouts count as done")},
  timer:d=>{timer={id:d.id,end:Date.now()+Number(d.v||30)*60000,done:false};renderAll();if(sheet==="how")renderSheet("hw_stop")},
  stoptimer:()=>{stopTimer();if(sheet==="how")renderSheet("hw_start")},
  how:d=>openSheet("how",{date:d.d||todayKey(),id:d.id||"n_move"}),
  howDone:()=>{const date=sh.date,id=sh.id;closeSheetNow();if(!tick(date,id))ACT.tick({d:date,id});else if(timer&&timer.id===id)stopTimer()},
- /* ejaculation */
- ejwk:d=>{ejOff=Math.min(12,Math.max(-26,ejOff+Number(d.v)));renderAll()},
- ejp:d=>{const f=Object.assign({},fert(d.d));if(f.plan)delete f.plan;else f.plan=1;putFert(d.d,f);renderAll()},
- eja:d=>{if(d.d>todayKey())return;const f=Object.assign({},fert(d.d));
-  if(relOn(d.d)){delete f.rel;delete f.sex;if(f.nm===false)delete f.nm}else f.rel=1;
+ /* sperm maxx */
+ ejwk:d=>{ejOff=Math.min(0,Math.max(-26,ejOff+Number(d.v)));renderAll()},
+ ejo:d=>{if(d.d>todayKey())return;const f=Object.assign({},fert(d.d));
+  if(oxyOn(d.d)){delete f.oxy;delete f.rel;delete f.sex}else f.oxy=1;
+  putFert(d.d,f);renderAll()},
+ eje:d=>{if(d.d>todayKey())return;const f=Object.assign({},fert(d.d));
+  if(extOn(d.d)){delete f.ext;if(f.nm===false)delete f.nm}else f.ext=1;
   putFert(d.d,f);renderAll()},
  export:()=>exportData(),
  import:()=>{const f=$("#imp");if(f)f.click()},
@@ -712,10 +828,10 @@ function planEdit(t,f,v){const date=dietDate(),list=planFor(date),x=list.find(y=
 const IN={
  bmt:t=>{bmF.time=t.value},
  pl:t=>planEdit(t,t.dataset.f==="s"?"s":"n",t.value.slice(0,90)),
- wx:t=>{const date=t.dataset.d,list=exList(date),x=list.find(y=>y.k===t.dataset.k),f=t.dataset.f;if(!x||date<todayKey())return;
+ wx:t=>{const date=t.dataset.d,kd=t.dataset.kd;if(!WO[kd])return;const list=exList(date,kd),x=list.find(y=>y.k===t.dataset.k),f=t.dataset.f;if(!x||date<todayKey())return;
   if(f==="n")x.n=t.value.slice(0,40);
   else{const v=t.value.replace(",",".").trim(),n=parseFloat(v);x[f]=v!==""&&isFinite(n)&&n>=0?Math.round(n*100)/100:""}
-  saveEx(date,list)},
+  saveEx(date,kd,list)},
  wo:t=>{const k="wo:"+t.dataset.d,o=Object.assign({},woLog(t.dataset.d)),e=Object.assign({},obj(o[t.dataset.k]));
   const v=t.value.replace(",",".").trim(),n=parseFloat(v);
   if(v!==""&&isFinite(n)&&n>=0)e[t.dataset.f]=Math.round(n*100)/100;else delete e[t.dataset.f];
@@ -805,9 +921,10 @@ const SHEETS={
   <div class="acts"><button type="button" class="btn" data-act="x">Cancel</button><button type="button" class="btn ink" data-act="askOk">${esc(sh.ok)}</button></div>`,
  how:()=>{const st=woStep(sh.date,sh.id);if(!st||!st.how)return head("Not on today's list");
   const run=timer&&timer.id===st.id,isT=sh.date===todayKey();
-  const cust=exStored(sh.date),skip=HOW_EX[st.kind]||[];
+  const cust=exStored(sh.date,st.kind),skip=HOW_EX[st.kind]||[],vids=VIDS[st.kind]||[];
   const lines=cust?[cust.filter(x=>x.n.trim()).map(exLine).join(" · ")].filter(Boolean).concat(st.how.filter((_,i)=>!skip.includes(i))):st.how;
   return `${head(st.name,wdmd(sh.date))}<div class="box tint">${lines.map(x=>`<p class="rule">${esc(x)}</p>`).join("")}</div>
+  ${vids.length?`<p class="grp">FORM VIDEOS</p><div class="vids">${vids.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join("")}</div>`:""}
   ${isT&&st.timer?`${run?`<p class="tmr num" data-tmr style="margin-top:14px;text-align:center">${fmtLeft(timer.end-Date.now())}</p>`:""}
    <div class="acts">${run?`<button type="button" id="hw_stop" class="btn" data-act="stoptimer">Stop</button>`:`<button type="button" id="hw_start" class="btn ink" data-act="timer" data-id="${st.id}" data-v="${st.timer}">Start ${st.timer}:00</button>`}
     <button type="button" class="btn ink" data-act="howDone">Done</button></div>`:""}`}
@@ -833,7 +950,7 @@ async function exportData(){
  }
  downloadFile(json,name);S.set("lastexport",tk);toast("Backup downloaded");
 }
-const KNOWN=/^(plan:|wp:|wo:|lift:|mode:|sleep:|gut:|fert:|wchk:|jr:|day:|wrev:|fview$|wview$|lastexport$|wake$|iron$|funlist$|funbig$|tests$|setup$|ifthen$|planFrom$|v2From$|v3From$|v4From$|v2seen$)/;
+const KNOWN=/^(plan:|wp:|wo:|lift:|mode:|sleep:|gut:|fert:|wchk:|jr:|day:|wrev:|fview$|wview$|lastexport$|wake$|iron$|funlist$|funbig$|tests$|setup$|ifthen$|planFrom$|v2From$|v3From$|v4From$|v5From$|v2seen$)/;
 function importData(inp){
  const f=inp.files&&inp.files[0];inp.value="";if(!f)return;
  const r=new FileReader();
@@ -859,6 +976,7 @@ function doImport(d,keys){
  S.keys().forEach(k=>S.del(k));
  for(const k of keys){if(!S.set(k,d[k])){undo();toast("Couldn't restore: this browser is out of space. Nothing changed.");return}}
  if(!isDate(S.get("v4From",null)))S.set("v4From",V4_FROM);
+ if(!isDate(S.get("v5From",null)))S.set("v5From",V5_FROM);
  planDates=null;wpIdx=null;renderAll();toast("Backup restored",undo);
 }
 
