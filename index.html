@@ -247,7 +247,9 @@ h2{font-size:16px;line-height:1.3;font-weight:600}
    Stool became Inflammation (food ticks first: no vegetable oils, simple carbs, processed food, spicy food, dairy; same keys).
    Ejaculation became Sperm Maxx: oxytocin and external per day in fert:<date> (oxy, ext); old Actual ticks (rel, sex) count as oxytocin.
    Workout: a new week from v5From (first opened): Mon-Fri morning block at home (n_am), Lower Tue and Upper Thu after work,
-   VO2 max Sat, backup or stretch Sun (n_move). A day can now hold two sessions; days before v5From keep their old single session. */
+   VO2 max Sat, backup or stretch Sun (n_move). A day can now hold two sessions; days before v5From keep their old single session.
+   Dec 6, 2026: a new week from v6From (fixed: that Sunday): Sun Lower + Zone 2 (n_move + n_z2), Mon rest, Tue and Fri the morning
+   circuit (n_am, his name for the morning block), Wed full body, Thu rest, Sat VO2 max. Days before Dec 6 keep their week. */
 
 /* =================== STORE & DATES =================== */
 const K="bt26:";
@@ -488,6 +490,9 @@ const V4_FROM=(()=>{let v=S.get("v4From",null);if(!isDate(v)){v=todayKey();S.set
 /* the Nov 29, 2026 week starts the day this version is first opened: every weekday morning at home (Zone 2 + the Rogan kettlebell routine),
    Lower on Tuesday and Upper on Thursday after work, VO2 max on Saturday, and Sunday for a missed session or a stretch */
 const V5_FROM=(()=>{let v=S.get("v5From",null);if(!isDate(v)){v=todayKey();S.set("v5From",v)}return v})();
+/* the Dec 6, 2026 week starts that Sunday, a fixed date, so its first day has its sessions whenever this version is first opened:
+   Sunday Lower + Zone 2, Monday rest, Tuesday and Friday the morning circuit, Wednesday full body, Thursday rest, Saturday VO2 max */
+const V6_FROM="2026-12-06";
 const MOVE_OLD=[
  {kind:"kb",name:"Kettlebells, 30 min",sub:"Full body, stop two reps short",mins:30},
  {kind:"z2",name:"Easy treadmill, 30 min",sub:"Talk-test pace: full sentences",mins:30},
@@ -502,50 +507,75 @@ const GYM={kind:"gym",name:"Gym: compound lifts, 45 min",sub:"Deadlift, chest pr
 const AMC={kind:"am",name:"Morning circuit, 30 min",sub:"Light cardio, kettlebell, push-ups, Hindu squats, plank",mins:30};
 const EASY={kind:"easy",name:"Light cardio, 30 min",sub:"Easy walk or treadmill. Nothing else today",mins:30};
 const MOVE=[GYM,AMC,GYM,AMC,GYM,AMC,EASY];
-/* the Nov 29 week: a morning block at home Monday to Friday, plus one gym session on Tuesday, Thursday, Saturday and Sunday */
-const HOME={kind:"home",name:"Morning block, 40 min",sub:"Zone 2, then the Rogan warm-up and kettlebell circuit",mins:40,tag:"Home · 35 to 40 min"};
-const LOWER={kind:"lower",name:"Lower, 45 min",sub:"Squat, deadlift, dead hang",mins:45,pm:1,tag:"After work · 45 min"};
+/* the Nov 29 week: a morning block at home Monday to Friday, plus one gym session on Tuesday, Thursday, Saturday and Sunday.
+   From Dec 6 the morning block is called the morning circuit, and Lower moves to Sunday, so its tag no longer says after work. */
+const HOME={kind:"home",name:"Morning circuit, 40 min",sub:"Zone 2, then the Rogan warm-up and kettlebell circuit",mins:40,tag:"Home · 40 min"};
+const LOWER={kind:"lower",name:"Lower, 45 min",sub:"Squat, deadlift, dead hang",mins:45,pm:1,tag:"Gym · 45 min"};
 const UPPER={kind:"upper",name:"Upper, 45 min",sub:"Bench press, barbell row, military press, dead hang",mins:45,pm:1,tag:"After work · 45 min"};
 const VO2={kind:"vo2",name:"VO2 max, 45 min",sub:"Norwegian 4×4 on the treadmill",mins:45,tag:"Gym · 45 min"};
 const SUN={kind:"sun",name:"Backup or stretch",sub:"A missed session, or a 15-minute stretch",mins:15,tag:"Gym · 15 to 45 min"};
+/* the Dec 6 week adds full body on Wednesday, and Zone 2 straight after Sunday's Lower as its own session */
+const FULL={kind:"full",name:"Full body, 55 min",sub:"Squat, deadlift, chest press, shoulder press, bicep curl, dead hang",mins:55,pm:1,tag:"Gym · 55 min"};
+const ZONE2={kind:"zone2",name:"Zone 2, 30 min",sub:"Treadmill at talking pace, straight after the lift",mins:30,tag:"Gym · 30 min"};
 /* am = the morning block that day; kind = the gym session ("none" for none) */
 const MOVE5=[{am:1,kind:"none"},{am:1,kind:"lower"},{am:1,kind:"none"},{am:1,kind:"upper"},{am:1,kind:"none"},{am:0,kind:"vo2"},{am:0,kind:"sun"}];
-const KIND={home:HOME,lower:LOWER,upper:UPPER,vo2:VO2,sun:SUN,gym:GYM,am:AMC,easy:EASY,kb:MOVE_OLD[0],z2:MOVE_OLD[1],walk:MOVE_OLD[4],long:MOVE_OLD[5],rest:MOVE_OLD[6]};
-const KORDER=["home","lower","upper","vo2","sun","gym","am","easy","kb","z2","walk","long","rest"],KPICK=["lower","upper","vo2","sun"];
-/* the plan can be changed from any day on. wp:<date> = {kind, am, ex:{<kind>:[rows]}}.
-   A changed kind or morning block repeats on that weekday from then on; a changed exercise list is used by every later session of that kind.
-   From v5From on, only changes made from then on count, so edits to the old week don't carry into the new one. */
+/* the Dec 6 week, Monday first; z2 = Zone 2 after the gym session. Monday and Thursday are rest days. */
+const MOVE6=[{am:0,kind:"none"},{am:1,kind:"none"},{am:0,kind:"full"},{am:0,kind:"none"},{am:1,kind:"none"},{am:0,kind:"vo2"},{am:0,kind:"lower",z2:1}];
+const KIND={home:HOME,lower:LOWER,upper:UPPER,full:FULL,vo2:VO2,zone2:ZONE2,sun:SUN,gym:GYM,am:AMC,easy:EASY,kb:MOVE_OLD[0],z2:MOVE_OLD[1],walk:MOVE_OLD[4],long:MOVE_OLD[5],rest:MOVE_OLD[6]};
+const KORDER=["home","lower","upper","full","vo2","zone2","sun","gym","am","easy","kb","z2","walk","long","rest"],KPICK=["lower","full","vo2"];
+/* the plan can be changed from any day on. wp:<date> = {kind, am, z2, ex:{<kind>:[rows]}}.
+   A changed kind, morning block or Zone 2 repeats on that weekday from then on; a changed exercise list is used by every later session of that kind.
+   Each new week (from v5From, then v6From) counts only the changes made from its start, so edits to an old week don't carry into the new one. */
 let wpIdx=null;
 function wpAll(){
  if(!wpIdx)wpIdx=S.keys().filter(k=>k.indexOf("wp:")===0).map(k=>k.slice(3)).filter(isDate).sort().reverse()
-  .map(d=>{const v=obj(S.get("wp:"+d,{}));return {d,dw:dow(d),kind:KIND[v.kind]||v.kind==="none"?v.kind:null,am:typeof v.am==="boolean"?v.am:null,ex:obj(v.ex)}});
+  .map(d=>{const v=obj(S.get("wp:"+d,{}));return {d,dw:dow(d),kind:KIND[v.kind]||v.kind==="none"?v.kind:null,am:typeof v.am==="boolean"?v.am:null,z2:typeof v.z2==="boolean"?v.z2:null,ex:obj(v.ex)}});
  return wpIdx;
 }
-/* the day's gym session (before v5From: the day's only session) */
+/* changes saved before the Dec 6 week existed, for days from Dec 6 on, were made for the old week: drop the session and morning
+   block they set (their exercise lists stay). Runs once, and again after restoring a backup from before this version. */
+function v6Init(){
+ if(isDate(S.get("v6Init",null)))return;
+ S.keys().forEach(k=>{if(k.indexOf("wp:")!==0)return;const d=k.slice(3);if(!isDate(d)||d<V6_FROM)return;
+  const v=Object.assign({},obj(S.get(k,{})));if(!("kind" in v)&&!("am" in v))return;delete v.kind;delete v.am;
+  if(Object.keys(v).length)S.set(k,v);else S.del(k)});
+ S.set("v6Init",todayKey());wpIdx=null;
+}
+v6Init();
+/* which week a day follows: 6 from v6From, 5 from v5From, 0 for the single-session weeks before */
+const wkVer=date=>date>=V6_FROM?6:date>=V5_FROM?5:0;
+const wkFrom=v=>v===6?V6_FROM:V5_FROM;
+/* the day's gym session (in the single-session weeks: the day's only session) */
 function kindFor(date){
- const dw=dow(date);
- if(date>=V5_FROM){const hit=wpAll().find(x=>x.d<=date&&x.d>=V5_FROM&&x.dw===dw&&x.kind);return hit?hit.kind:MOVE5[dw].kind}
+ const dw=dow(date),v=wkVer(date);
+ if(v){const from=wkFrom(v),hit=wpAll().find(x=>x.d<=date&&x.d>=from&&x.dw===dw&&x.kind);return hit?hit.kind:(v===6?MOVE6:MOVE5)[dw].kind}
  const hit=wpAll().find(x=>x.d<=date&&x.dw===dw&&x.kind&&x.kind!=="none");
  return hit?hit.kind:(date>=V4_FROM?MOVE:MOVE_OLD)[dw].kind;
 }
 function amFor(date){
- if(date<V5_FROM)return false;
- const dw=dow(date),hit=wpAll().find(x=>x.d<=date&&x.d>=V5_FROM&&x.dw===dw&&x.am!=null);
- return hit?hit.am:!!MOVE5[dw].am;
+ const v=wkVer(date);if(!v)return false;
+ const from=wkFrom(v),dw=dow(date),hit=wpAll().find(x=>x.d<=date&&x.d>=from&&x.dw===dw&&x.am!=null);
+ return hit?hit.am:!!(v===6?MOVE6:MOVE5)[dw].am;
 }
-/* a day's sessions in order: the morning block (ticked as n_am), then the gym session (n_move) */
+/* Zone 2 after the gym session (from v6From on) */
+function z2For(date){
+ if(wkVer(date)!==6)return false;
+ const dw=dow(date),hit=wpAll().find(x=>x.d<=date&&x.d>=V6_FROM&&x.dw===dw&&x.z2!=null);
+ return hit?hit.z2:!!MOVE6[dw].z2;
+}
+/* a day's sessions in order: the morning circuit (ticked as n_am), the gym session (n_move), then Zone 2 (n_z2) */
 function sessionsFor(date){
  const k=kindFor(date);
- if(date<V5_FROM)return KIND[k]?[{id:"n_move",kind:k}]:[];
- return (amFor(date)?[{id:"n_am",kind:"home"}]:[]).concat(k!=="none"&&KIND[k]?[{id:"n_move",kind:k}]:[]);
+ if(!wkVer(date))return KIND[k]?[{id:"n_move",kind:k}]:[];
+ return (amFor(date)?[{id:"n_am",kind:"home"}]:[]).concat(k!=="none"&&KIND[k]?[{id:"n_move",kind:k}]:[],z2For(date)?[{id:"n_z2",kind:"zone2"}]:[]);
 }
-/* the morning circuit is 2 rounds on a day that also has Lower or Upper */
+/* the morning circuit is 2 rounds on a day that also has Lower, Upper or Full body */
 const gymDay=date=>sessionsFor(date).some(s=>KIND[s.kind].pm);
 const MOVE_HOW={
  home:["Treadmill, 15 minutes of Zone 2: brisk incline walk (6 to 10%) or easy jog at 110 to 130 bpm. You can talk in full sentences.",
      "Warm-up, 2 rounds: 20 push-ups, 20 Hindu squats, then 30 seconds of hip and shoulder circles.",
      "Kettlebell circuit, 10 per arm of each, back to back: one-arm swing, clean & press, windmill, renegade row + push-up. Rest 60 seconds after each round.",
-     "Rounds: 3 on Monday, Wednesday and Friday; 2 on Tuesday and Thursday, so you're fresh for the evening lifts.",
+     "Rounds: 3. Only 2 on a day that also has a lift, so you're fresh for it.",
      "Bell: start every move on the 30 lb. Swings go to the 60 lb first; for the press, windmill and row, a 40 to 45 lb bell is the next step.",
      "One 30 lb bell for renegade rows: rest the other hand on a block of the same height, do 10 on one side, then switch.",
      "Breathe out on every effort. Never hold your breath and strain."],
@@ -553,10 +583,22 @@ const MOVE_HOW={
      "Back squat 4 × 10, then deadlift 3 × 10 after one lighter set. Rest 2 minutes between sets.",
      "How heavy: a weight you could lift 12 times, stopped at 10. Never grind out or miss a rep.",
      "Progress: when every set gets 10 clean reps, add 5 lb to the squat and 10 lb to the deadlift next week. Stuck two weeks running: drop 10% and build back up.",
+     "Legs still heavy from the intervals the day before? Drop one squat set.",
      "Rack taken? Front squat or Bulgarian split squat for the squat, Romanian deadlift for the deadlift. Same sets, reps and rest.",
      "Hemorrhoids: brace, then breathe out through pursed lips as you drive up. No breath-holding, no lifting belt.",
      "Finish with a dead hang, 2 × 30 to 60 seconds.",
-     "Change out of sweaty gear straight after. No sauna, no hot tub."],
+     "Change out of sweaty gear as soon as you finish. No sauna, no hot tub."],
+ full:["Warm-up: 5 minutes easy on the treadmill, then a squat ramp-up: empty bar × 10, then a lighter set of 5.",
+     "Back squat 3 × 8, deadlift 3 × 8, chest press 3 × 10, shoulder press 3 × 10, bicep curl 3 × 10. Squat and deadlift first, while you're fresh.",
+     "Squat and deadlift: Sunday's weights, 3 sets of 8. That keeps this session lighter and Sunday the heavy day.",
+     "Chest press, shoulder press and curl: a weight you could lift 12 times, stopped at 10. Add 5 lb once every set gets 10 clean reps.",
+     "Rest 2 minutes after squat and deadlift sets, 90 seconds after the presses, 60 seconds after curls.",
+     "Hemorrhoids: brace, then breathe out as you drive, press or curl. No breath-holding, no lifting belt. If bleeding flares, drop the deadlift that week.",
+     "Finish with a dead hang, 2 × 30 to 60 seconds.",
+     "Change out of sweaty gear as soon as you finish. No sauna, no hot tub."],
+ zone2:["30 minutes on the treadmill, straight after the lift: brisk incline walk (6 to 10%) or easy jog at 110 to 130 bpm.",
+     "Talking pace: you can speak in full sentences but couldn't sing.",
+     "Change out of sweaty gear as soon as you finish. No sauna, no hot tub."],
  upper:["Warm-up: 5 minutes easy on the treadmill, then a bench ramp-up: empty bar × 10, then 2 lighter sets of 5.",
      "Bench press 4 × 10, bent-over barbell row 4 × 10, standing military press 3 × 10. Rest 2 minutes between sets.",
      "How heavy: a weight you could lift 12 times, stopped at 10. Use a spotter or the rack's safety arms on the bench.",
@@ -569,7 +611,7 @@ const MOVE_HOW={
      "Cool down for 5 minutes, then a dead hang, 2 × 30 to 60 seconds.",
      "Pace the first interval: hard but steady, something you could hold for 4 minutes, not 5. By the end you can only get out a few words.",
      "Treadmill or rower, not the bike.",
-     "Sick, slept badly or still sore from Thursday? Do 30 minutes of Zone 2 instead."],
+     "Sick, slept badly or legs still sore? Do 30 minutes of Zone 2 instead."],
  sun:["Missed a session this week? Do it today: Lower, Upper or the 4×4.",
      "Missed two or more: do one only, in this order: Lower, Upper, VO2 max. Never stack two sessions in one day.",
      "Missed nothing: 2 rounds of world's greatest stretch (5 per side), 90/90 hip stretch (60 s per side), couch stretch (60 s per side) and a dead hang (30 to 60 s).",
@@ -601,12 +643,14 @@ const YT="https://www.youtube.com/watch?v=";
 const VIDS={
  home:[["The Joe Rogan kettlebell routine","https://youtube.com/shorts/7JuodloLh4k"],["Zone 2 (Peter Attia)",YT+"UThuWiIKEBc"],["Push-up",YT+"WDIpL0pjun0"],["Hindu squat",YT+"rpZ43dKjFPE"],["Hip circles",YT+"qkrJXGVj_OQ"],["Arm circles",YT+"9XvHnPTMbx8"],["One-arm swing",YT+"5i_xp1vtkc4"],["Clean & press",YT+"lbuIHb_C4FU"],["Windmill",YT+"ZT9whcLgLR4"],["Renegade row + push-up",YT+"FvpIi7hYoAY"]],
  lower:[["Back squat (Alan Thrall)",YT+"UFs6E3Ti1jg"],["Deadlift (Alan Thrall)",YT+"wYREQkVtvEc"],["Dead hang",YT+"3CEmHJXbNpc"]],
+ full:[["Back squat (Alan Thrall)",YT+"UFs6E3Ti1jg"],["Deadlift (Alan Thrall)",YT+"wYREQkVtvEc"],["Chest press: bench press (Jeff Nippard)",YT+"vcBig73ojpE"],["Shoulder press: overhead press",YT+"nNMR9fRGRjQ"],["Dead hang",YT+"3CEmHJXbNpc"]],
+ zone2:[["Zone 2 (Peter Attia)",YT+"UThuWiIKEBc"]],
  upper:[["Bench press (Jeff Nippard)",YT+"vcBig73ojpE"],["Barbell row",YT+"kBWAon7ItDw"],["Military press",YT+"nNMR9fRGRjQ"],["Dead hang",YT+"3CEmHJXbNpc"]],
  vo2:[["Norwegian 4×4 for beginners",YT+"uFr_6iq5hwg"],["Dead hang",YT+"3CEmHJXbNpc"]],
  sun:[["World's greatest stretch",YT+"juiTN7AItyQ"],["90/90 hip stretch",YT+"i7HBLjNvayU"],["Couch stretch",YT+"-rsIS-wl-ig"],["Dead hang",YT+"3CEmHJXbNpc"]]};
-/* the things the week matrix ticks: the morning block (n_am), the gym session (n_move), and the two daily rows */
+/* the things the week matrix ticks: the morning circuit (n_am), the gym session (n_move), Zone 2 (n_z2), and the two daily rows */
 function woStep(date,id){
- if(id==="n_move"||id==="n_am"){const s=sessionsFor(date).find(x=>x.id===id),mv=s&&KIND[s.kind];if(!mv)return null;
+ if(id==="n_move"||id==="n_am"||id==="n_z2"){const s=sessionsFor(date).find(x=>x.id===id),mv=s&&KIND[s.kind];if(!mv)return null;
   return {id,mv:1,kind:s.kind,timer:mv.mins,how:MOVE_HOW[s.kind],name:mv.name,sub:mv.sub}}
  if(id==="n_walk")return {id,mv:1,name:"15-minute walk"};
  if(id==="n_pf")return {id,mv:1,name:"Pelvic floor sets"};
@@ -618,6 +662,9 @@ const stepDone=(date,st)=>autoStep(date,st)||tick(date,st.id);
 const WO={
  home:[["z2","Treadmill, Zone 2",{m:15}],["pu","Push-ups",{s:2,r:20}],["hs","Hindu squats",{s:2,r:20}],["sw","One-arm swing, per arm",{s:3,r:10,w:30}],["kcp","Clean & press, per arm",{s:3,r:10,w:30}],["wm","Windmill, per arm",{s:3,r:10,w:30}],["rr","Renegade row + push-up",{s:3,r:10,w:30}]],
  lower:[["sq","Back squat",{s:4,r:10,w:""}],["dl","Deadlift",{s:3,r:10,w:""}],["hang","Dead hang",{s:2,m:.5}],["time","Whole session",{m:45}]],
+ /* full body shares the squat and deadlift keys with Lower, so "Last" shows Sunday's weight, the one to use */
+ full:[["sq","Back squat",{s:3,r:8,w:""}],["dl","Deadlift",{s:3,r:8,w:""}],["cp","Chest press",{s:3,r:10,w:""}],["sp","Shoulder press",{s:3,r:10,w:""}],["curl","Bicep curl",{s:3,r:10,w:""}],["hang","Dead hang",{s:2,m:.5}],["time","Whole session",{m:55}]],
+ zone2:[["z2s","Zone 2, treadmill",{m:30}]],
  upper:[["bp","Bench press",{s:4,r:10,w:""}],["row","Bent-over row",{s:4,r:10,w:""}],["mp","Military press",{s:3,r:10,w:""}],["hang","Dead hang",{s:2,m:.5}],["time","Whole session",{m:45}]],
  vo2:[["int","4-minute intervals",{s:4,m:4}],["hang","Dead hang",{s:2,m:.5}],["time","Whole session",{m:45}]],
  sun:[["bkp","Backup session, if any",{m:""}],["wgs","World's greatest stretch",{s:2,r:5}],["h90","90/90 hip stretch",{s:2,m:1}],["cch","Couch stretch",{s:2,m:1}],["hang","Dead hang",{s:2,m:.5}]],
@@ -643,7 +690,7 @@ function exList(date,kind){
 function saveEx(date,kind,list){const v=Object.assign({},obj(S.get("wp:"+date,{})));v.ex=Object.assign({},obj(v.ex),{[kind]:list});S.set("wp:"+date,v);wpIdx=null}
 const exLine=x=>x.n+(x.s&&x.r?` ${x.s} × ${x.r}`:x.s?` ${x.s} sets`:"")+(x.w?` ${x.w} lb`:"")+(x.m?` ${x.m} min`:"");
 /* the lines of each write-up that name exercises; they give way to the list once it has been edited */
-const HOW_EX={home:[1,2],lower:[1],upper:[1],vo2:[1],sun:[2],gym:[1,5],am:[0,1],easy:[0,1]};
+const HOW_EX={home:[1,2],lower:[1],upper:[1],full:[1],vo2:[1],zone2:[0],sun:[2],gym:[1,5],am:[0,1],easy:[0,1]};
 /* the most recent earlier entry for an exercise, to beat or match */
 function woLast(ex,date){
  for(let i=1;i<=70;i++){const e=obj(woLog(addDays(date,-i))[ex]);
@@ -651,13 +698,13 @@ function woLast(ex,date){
  return "";
 }
 /* the week as a matrix: type of workout down the side, day across the top. Tap a circle to tick it, a day to open its log. */
-const MKN={home:"Morning block",lower:"Lower",upper:"Upper",vo2:"VO2 max",sun:"Backup or stretch",gym:"Compound lifts",am:"Morning circuit",easy:"Light cardio only",kb:"Kettlebells",z2:"Easy treadmill",walk:"Walk + mobility",long:"Long walk",rest:"Rest"};
-const MKS={home:"Morning",lower:"Lower",upper:"Upper",vo2:"VO2 max",sun:"Backup or stretch"};
+const MKN={home:"Morning circuit",lower:"Lower",upper:"Upper",full:"Full body",vo2:"VO2 max",zone2:"Zone 2",sun:"Backup or stretch",gym:"Compound lifts",am:"Morning circuit",easy:"Light cardio only",kb:"Kettlebells",z2:"Easy treadmill",walk:"Walk + mobility",long:"Long walk",rest:"Rest"};
+const MKS={home:"Morning circuit",lower:"Lower",upper:"Upper",full:"Full body",vo2:"VO2 max",zone2:"Zone 2",sun:"Backup or stretch"};
 const WD=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 function moveMatrix(mon,selD){
  const tk=todayKey(),days=Array.from({length:7},(_,i)=>addDays(mon,i)),si=days.indexOf(selD);
  const ss=days.map(sessionsFor),has=k=>ss.some(l=>l.some(s=>s.kind===k));
- const editable=k=>k==="home"||KPICK.includes(k);
+ const editable=k=>k==="home"||k==="zone2"||KPICK.includes(k);
  const kinds=KORDER.filter(k=>has(k)||(woEdit&&editable(k)));
  const cell=(d,i,id,name,rest)=>{
   const t=i===si?' class="t"':"";
@@ -668,10 +715,10 @@ function moveMatrix(mon,selD){
   return `<td${t}><button type="button" data-act="${auto?"autoinfo":"tick"}" data-id="${id}" data-d="${d}" aria-pressed="${on}" aria-label="${esc(name)}, ${WD[i]}${on?": done":""}">${mk}</button></td>`;
  };
  const head=`<thead><tr><th scope="col"><span class="sr">Workout</span></th>${days.map((d,i)=>`<th scope="col"${i===si?' class="t"':""}><button type="button" data-act="wday" data-d="${d}" aria-pressed="${i===si}" aria-label="${WD[i]}, ${esc(md(d))}: open the log">${"MTWTFSS"[i]}</button></th>`).join("")}</tr></thead>`;
- /* while editing, today onward: the morning block is on or off each day, and a day takes at most one gym session (tap it again to clear it) */
+ /* while editing, today onward: the morning circuit and Zone 2 are on or off each day, and a day takes at most one gym session (tap it again to clear it) */
  const pick=(d,i,k)=>{const on=ss[i].some(s=>s.kind===k),t=i===si?' class="t"':"",mk=`<i class="mk pl${on?" on":""}"></i>`;
-  if(d<tk||d<V5_FROM||!editable(k))return `<td${t}><span style="opacity:.3">${on?mk:""}</span></td>`;
-  return `<td${t}><button type="button" data-act="${k==="home"?"wam":"wkind"}" data-d="${d}" data-k="${k}" aria-pressed="${on}" aria-label="${MKN[k]||k}, ${WD[i]}${on?": planned":""}">${mk}</button></td>`};
+  if(d<tk||d<V6_FROM||!editable(k))return `<td${t}><span style="opacity:.3">${on?mk:""}</span></td>`;
+  return `<td${t}><button type="button" data-act="${k==="home"?"wam":k==="zone2"?"wz2":"wkind"}" data-d="${d}" data-k="${k}" aria-pressed="${on}" aria-label="${MKN[k]||k}, ${WD[i]}${on?": planned":""}">${mk}</button></td>`};
  const rows=kinds.map(k=>{
   let first=ss[si]&&ss[si].some(s=>s.kind===k)?si:-1;for(let i=6;first<0&&i>=0;i--)if(ss[i].some(s=>s.kind===k))first=i;
   const fs=first>=0?ss[first].find(s=>s.kind===k):null,x=KIND[k],sub=x.tag||(x.mins?x.mins+" min":""),lab=`${MKN[k]||k}${sub?`<small>${sub}</small>`:""}`;
@@ -781,12 +828,16 @@ const ACT={
  wk:d=>{wkOff=Math.min(4,Math.max(-26,wkOff+Number(d.v)));woSel=null;renderAll()},
  wedit:()=>{if(woEdit)endWoEdit();else woEdit=true;renderAll()},
  /* a gym session on a day; tapping the one already there clears it */
- wkind:d=>{if(d.d<todayKey()||d.d<V5_FROM||!KPICK.includes(d.k))return;woSel=d.d;
+ wkind:d=>{if(d.d<todayKey()||d.d<V6_FROM||!KPICK.includes(d.k))return;woSel=d.d;
   const v=Object.assign({},obj(S.get("wp:"+d.d,{})));v.kind=kindFor(d.d)===d.k?"none":d.k;S.set("wp:"+d.d,v);wpIdx=null;
   renderAll()},
- /* the morning block on or off that day */
- wam:d=>{if(d.d<todayKey()||d.d<V5_FROM)return;woSel=d.d;
+ /* the morning circuit on or off that day */
+ wam:d=>{if(d.d<todayKey()||d.d<V6_FROM)return;woSel=d.d;
   const v=Object.assign({},obj(S.get("wp:"+d.d,{})));v.am=!amFor(d.d);S.set("wp:"+d.d,v);wpIdx=null;
+  renderAll()},
+ /* Zone 2 on or off that day */
+ wz2:d=>{if(d.d<todayKey()||d.d<V6_FROM)return;woSel=d.d;
+  const v=Object.assign({},obj(S.get("wp:"+d.d,{})));v.z2=!z2For(d.d);S.set("wp:"+d.d,v);wpIdx=null;
   renderAll()},
  wxadd:d=>{if(d.d<todayKey()||!WO[d.kd])return;const list=exList(d.d,d.kd),k="u"+Date.now().toString(36);list.push({k,n:"",s:"",r:"",w:"",m:""});saveEx(d.d,d.kd,list);
   refocus=`[data-in="wx"][data-f="n"][data-k="${k}"]`;renderAll()},
@@ -950,7 +1001,7 @@ async function exportData(){
  }
  downloadFile(json,name);S.set("lastexport",tk);toast("Backup downloaded");
 }
-const KNOWN=/^(plan:|wp:|wo:|lift:|mode:|sleep:|gut:|fert:|wchk:|jr:|day:|wrev:|fview$|wview$|lastexport$|wake$|iron$|funlist$|funbig$|tests$|setup$|ifthen$|planFrom$|v2From$|v3From$|v4From$|v5From$|v2seen$)/;
+const KNOWN=/^(plan:|wp:|wo:|lift:|mode:|sleep:|gut:|fert:|wchk:|jr:|day:|wrev:|fview$|wview$|lastexport$|wake$|iron$|funlist$|funbig$|tests$|setup$|ifthen$|planFrom$|v2From$|v3From$|v4From$|v5From$|v6Init$|v2seen$)/;
 function importData(inp){
  const f=inp.files&&inp.files[0];inp.value="";if(!f)return;
  const r=new FileReader();
@@ -977,6 +1028,7 @@ function doImport(d,keys){
  for(const k of keys){if(!S.set(k,d[k])){undo();toast("Couldn't restore: this browser is out of space. Nothing changed.");return}}
  if(!isDate(S.get("v4From",null)))S.set("v4From",V4_FROM);
  if(!isDate(S.get("v5From",null)))S.set("v5From",V5_FROM);
+ v6Init();
  planDates=null;wpIdx=null;renderAll();toast("Backup restored",undo);
 }
 
